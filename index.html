@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://accounts.google.com/gsi/client; worker-src 'self' blob:; img-src 'self' blob: data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' blob: data: https://accounts.google.com/gsi/ https://www.googleapis.com https://sheets.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Kitchen log</title>
+<meta name="theme-color" content="#c8361d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kitchen log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Kitchen log</h1>
+  <p class="sub" id="sub">Collecting data. Suggestions come after the month.</p>
+  <div class="prog"><i id="progbar" style="width:0"></i></div>
+  <div class="stats">
+    <div><b id="sMeals">0</b><span>meals logged</span></div>
+    <div><b id="sShop">0</b><span>receipts and orders</span></div>
+    <div><b id="sSpend">€0</b><span>grocery spend this month</span></div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-t="meal" aria-selected="true">Meal</button>
+    <button role="tab" data-t="shop" aria-selected="false">Receipt or order</button>
+    <button role="tab" data-t="check" aria-selected="false">Check-in</button>
+    <button role="tab" data-t="hist" aria-selected="false">History</button>
+    <button role="tab" data-t="home" aria-selected="false">Setup and export</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div class="due hide" id="setupBox"><b>Start here: add your name and household.</b><button id="setupGo">Set up</button></div>
+  <div class="due hide" id="dueBox"><b id="dueText">Your check-in is due.</b><button id="dueGo">Answer now</button></div>
+  <div class="due hide" id="syncBox"><b>Entries are waiting to sync to your Google Sheet.</b><button id="syncGo">Sync now</button></div>
+  <div class="due hide" id="bakBox"><b id="bakText">Time for your weekly backup.</b><button id="bakGo">Back up now</button></div>
+
+  <section id="meal" class="on">
+    <h2>What did you eat?</h2>
+    <label class="f">Who ate it</label>
+    <div class="chips" id="mWho"></div>
+    <label class="f">Meal</label>
+    <div class="chips" id="mType"></div>
+    <label class="f">Where from</label>
+    <div class="chips" id="mSrc"></div>
+    <label class="f" for="mWhat">What was it</label>
+    <textarea id="mWhat" placeholder="e.g. chicken tikka with rice, chai and two slices of toast"></textarea>
+    <div class="row">
+      <div><label class="f" for="mWhen">When</label><input id="mWhen" type="datetime-local"></div>
+      <div><label class="f" for="mCost">Cost, if bought out (optional)</label><input id="mCost" type="number" inputmode="decimal" step="0.01" placeholder="4.50"></div>
+    </div>
+    <label class="f">Would you eat this again?</label>
+    <div class="scale" id="mAgain"><button type="button" data-v="1" aria-pressed="false">1</button><button type="button" data-v="2" aria-pressed="false">2</button><button type="button" data-v="3" aria-pressed="false">3</button><button type="button" data-v="4" aria-pressed="false">4</button><button type="button" data-v="5" aria-pressed="false">5</button></div>
+    <div class="row note"><span>Never again</span><span class="r">Any time</span></div>
+    <label class="f">How did you feel after?</label>
+    <div class="chips" id="mFeel"></div>
+    <button class="btn" id="mSave">Save meal</button>
+    <div class="msg" id="mMsg" role="status"></div>
+  </section>
+
+  <section id="shop">
+    <h2>Grocery run or online order</h2>
+    <div class="chips" id="sKind"></div>
+    <label class="f" for="sPhoto">Photo of the receipt or a screenshot of the order</label>
+    <input id="sPhoto" type="file" accept="image/*">
+    <img id="sPrev" class="pv hide" alt="Receipt preview">
+    <button class="btn alt" id="sRead" disabled>Read items and prices</button>
+    <progress id="sProg" class="hide" max="1" value="0"></progress>
+    <div class="msg" id="sReadMsg" role="status"></div>
+    <p class="note">Text is read on this phone. The photo is never uploaded or saved.</p>
+    <div class="row">
+      <div><label class="f" for="sStore">Store or app</label><input id="sStore" placeholder="e.g. REWE, Lidl, Flink"></div>
+      <div><label class="f" for="sDate">Date</label><input id="sDate" type="date"></div>
+      <div><label class="f" for="sTotal">Total paid</label><input id="sTotal" type="number" inputmode="decimal" step="0.01"></div>
+    </div>
+    <h3>Items</h3>
+    <p class="note">Check what was read and fix any mistakes. Tick "Staple" for things you always need.</p>
+    <table><thead><tr><th>Item</th><th>Category</th><th>Price</th><th>Staple</th><th></th></tr></thead><tbody id="sItems"></tbody></table>
+    <button class="btn alt" id="sAdd">Add item</button>
+    <button class="btn" id="sSave">Save receipt</button>
+    <div class="msg" id="sMsg" role="status"></div>
+    <details class="hide" id="sRawBox"><summary>Text the phone read</summary><div class="ocr" id="sRaw"></div></details>
+  </section>
+
+  <section id="check">
+    <h2>Food habits check-in</h2>
+    <p class="note">Every 3 days: 5 pulse questions, then one short section. Answering as:</p>
+    <div class="chips" id="cWho"></div>
+    <div id="cHead"></div>
+    <div id="cQs"></div>
+    <button class="btn" id="cSave">Save answers</button>
+    <div class="msg" id="cMsg" role="status"></div>
+  </section>
+
+  <section id="hist">
+    <h2>History</h2>
+    <h3>Grocery spend by category this month</h3>
+    <div class="bars" id="hBars"></div>
+    <h3>Recent meals</h3>
+    <ul class="list" id="hMeals"></ul>
+    <h3>Receipts and orders</h3>
+    <ul class="list" id="hShops"></ul>
+  </section>
+
+  <section id="home">
+    <h2>Setup and export</h2>
+    <div class="card">
+      <h3>Household</h3>
+      <label class="f" for="hNames">Everyone who eats at home, separated by commas</label>
+      <input id="hNames" placeholder="e.g. Sumbi, Alex, Priya">
+      <label class="f">This phone belongs to</label>
+      <div class="chips" id="hMe"></div>
+      <div class="row">
+        <div><label class="f" for="hCur">Currency</label><select id="hCur"><option>EUR</option><option>GBP</option><option>USD</option><option>INR</option><option>CHF</option></select></div>
+        <div><label class="f" for="hBudget">Monthly grocery budget (optional)</label><input id="hBudget" type="number" inputmode="decimal"></div>
+      </div>
+      <button class="btn" id="hSave">Save</button>
+      <div class="msg" id="hMsg" role="status"></div>
+    </div>
+    <div class="card hide" id="gBox">
+      <h3>Google Sheet</h3>
+      <p class="note">Sign in with Google to copy everything you log into a "Kitchen log" sheet and a kitchen-log.json file in your own Drive. The app can only see those two files.</p>
+      <p class="note" id="gPending"></p>
+      <div class="btns">
+        <button class="btn" id="gIn">Sign in with Google</button>
+        <button class="btn hide" id="gNow">Sync now</button>
+        <button class="btn alt hide" id="gOut">Sign out</button>
+      </div>
+      <p><a id="gSheet" class="hide" href="#" target="_blank" rel="noopener">Open my Kitchen log sheet</a></p>
+      <div class="msg" id="gMsg" role="status"></div>
+    </div>
+    <div class="card">
+      <h3>Reminders</h3>
+      <p class="note">Adds repeating reminders to this phone's calendar: log dinner every day, a check-in every 3 days, and a backup every Sunday.</p>
+      <label class="f" for="rTime">Daily reminder time</label>
+      <input id="rTime" type="time" value="20:40">
+      <button class="btn" id="rAdd">Add reminders to calendar</button>
+      <div class="msg" id="rMsg" role="status"></div>
+    </div>
+    <div class="card">
+      <h3>Export and backup</h3>
+      <p class="note" id="eInfo">Everything is stored only on this phone.</p>
+      <div class="btns">
+        <button class="btn" id="eJson">Save backup (JSON)</button>
+        <button class="btn alt" id="eCsv">Save for Excel (CSV)</button>
+      </div>
+      <label class="f" for="eImport">Restore from a backup file</label>
+      <input id="eImport" type="file" accept=".json,application/json">
+      <div class="msg" id="eMsg" role="status"></div>
+    </div>
+    <div class="card">
+      <h3>Delete everything</h3>
+      <p class="note">Removes all data from this phone. Save a backup first.</p>
+      <button class="btn alt" id="xAll">Delete all data</button>
+      <div class="msg" id="xMsg" role="status"></div>
+    </div>
+    <p class="note">Kitchen log v1. No accounts, no tracking, no data leaves this phone unless you export it.</p>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script src="questions.js"></script>
+<script src="store.js"></script>
+<script src="receipt.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
