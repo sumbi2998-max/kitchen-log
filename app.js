@@ -173,15 +173,15 @@ $('hSave').addEventListener('click', async () => {
 
 // ---------- calendar reminders (.ics) ----------
 function ics() {
-  const [h, m] = ($('rTime').value || '20:40').split(':').map(Number);
-  const d = new Date(); d.setHours(h, m, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1);
+  const at = (id, dflt) => { const [h, m] = ($(id).value || dflt).split(':').map(Number); const x = new Date(); x.setHours(h, m, 0, 0); if (x < new Date()) x.setDate(x.getDate() + 1); return x; };
+  const d = at('rTime', '20:40'), c = at('rCheck', '21:15');
   const f = x => x.getFullYear() + pad(x.getMonth() + 1) + pad(x.getDate()) + 'T' + pad(x.getHours()) + pad(x.getMinutes()) + '00';
   const url = location.href.split('#')[0];
-  const sun = new Date(d); sun.setDate(sun.getDate() + ((7 - sun.getDay()) % 7)); sun.setHours(11, 0, 0, 0);
+  const sun = new Date(d); sun.setDate(sun.getDate() + ((7 - sun.getDay()) % 7)); { const [bh, bm] = ($('rBak').value || '11:00').split(':').map(Number); sun.setHours(bh, bm, 0, 0); if (sun < new Date()) sun.setDate(sun.getDate() + 7); }
   const ev = (uid, start, rule, title, hash) => ['BEGIN:VEVENT', 'UID:' + uid + '@kitchen-log', 'DTSTAMP:' + f(new Date()), 'DTSTART:' + f(start), 'DURATION:PT10M', 'RRULE:' + rule, 'SUMMARY:' + title, 'URL:' + url + hash, 'DESCRIPTION:Open Kitchen log: ' + url + hash, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + title, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kitchen log//EN', 'CALSCALE:GREGORIAN',
     ...ev('daily', d, 'FREQ=DAILY', 'Kitchen log: log today\'s meals', '#meal'),
-    ...ev('checkin', d, 'FREQ=DAILY;INTERVAL=3', 'Kitchen log: check-in due', '#check'),
+    ...ev('checkin', c, 'FREQ=DAILY;INTERVAL=3', 'Kitchen log: check-in due', '#check'),
     ...ev('backup', sun, 'FREQ=WEEKLY', 'Kitchen log: sync or back up', '#home'),
     'END:VCALENDAR'].join('\r\n');
 }

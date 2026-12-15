@@ -135,9 +135,13 @@
     </div>
     <div class="card">
       <h3>Reminders</h3>
-      <p class="note">Adds repeating reminders to this phone's calendar: log dinner every day, a check-in every 3 days, and a backup every Sunday.</p>
-      <label class="f" for="rTime">Daily reminder time</label>
-      <input id="rTime" type="time" value="20:40">
+      <p class="note">Adds repeating reminders to this phone's calendar. Pick a time for each.</p>
+      <div class="row">
+        <div><label class="f" for="rTime">Log meals, every day</label><input id="rTime" type="time" value="20:40"></div>
+        <div><label class="f" for="rCheck">Check-in, every 3 days</label><input id="rCheck" type="time" value="21:15"></div>
+        <div><label class="f" for="rBak">Sync or back up, Sundays</label><input id="rBak" type="time" value="11:00"></div>
+      </div>
+      <p class="note">Added them before? Delete the old "Kitchen log" reminders from your calendar first, so they don't appear twice.</p>
       <button class="btn" id="rAdd">Add reminders to calendar</button>
       <div class="msg" id="rMsg" role="status"></div>
     </div>
