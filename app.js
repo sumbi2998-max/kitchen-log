@@ -137,8 +137,22 @@ $('sSave').addEventListener('click', async () => {
 // ---------- check-in ----------
 let qSet = [], qAns = {}, mod = null, modKey = '';
 const cwho = () => picked($('cWho'))[0] || S.me || '';
+// The next check-in opens 3 calendar days after the last one this person saved.
+function nextDue(who) {
+  const last = checks.filter(c => (c.who || '') === who).reduce((a, c) => (c.day || '') > a ? c.day : a, '');
+  if (!last) return null;
+  const d = new Date(last + 'T12:00'); d.setDate(d.getDate() + 3); return localDate(d);
+}
+const isDue = who => { const n = nextDue(who); return !n || localDate(new Date()) >= n; };
 function pickQs() {
   const done = checks.filter(c => (c.who || '') === cwho()).length;
+  const locked = !isDue(cwho());
+  $('cQs').classList.toggle('hide', locked); $('cSave').classList.toggle('hide', locked);
+  if (locked) {
+    const n = new Date(nextDue(cwho()) + 'T12:00');
+    $('cHead').innerHTML = `<div class="card"><h3>All done for now</h3><p>Your next check-in opens on <b>${esc(n.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))}</b>.</p></div>`;
+    qSet = []; return;
+  }
   modKey = ORDER[done % ORDER.length]; mod = MODS[modKey];
   qSet = [...PULSE, ...mod.items]; qAns = {};
   $('cHead').innerHTML = `<p class="note">Check-in ${done + 1}: 5 pulse questions, then <b>${esc(mod.title)}</b>. ${esc(mod.src)} ${esc(mod.why)} Skip any you like.</p>`;
@@ -157,7 +171,7 @@ $('cSave').addEventListener('click', async () => {
   const answers = qSet.filter(q => qAns[q.id] != null).map(q => ({ id: q.id, q: (mod.lead && !q.id.startsWith('p_') ? mod.lead + ' ' : '') + q.t, a: qAns[q.id] }));
   if (!answers.length) return say('cMsg', 'Answer at least one question.', 1);
   const rec = { id: Store.uid(), who: cwho(), module: modKey, answers, at: Date.now(), day: localDate(new Date()), synced: false };
-  try { await Store.put('checkins', rec); await load(); pickQs(); scrollTo(0, 0); say('cMsg', 'Thanks! Next check-in in 3 days.'); Sync.run(); }
+  try { await Store.put('checkins', rec); await load(); pickQs(); scrollTo(0, 0); say('cMsg', 'Thanks! Saved.'); Sync.run(); }
   catch (e) { say('cMsg', 'Could not save: ' + e.message, 1); }
 });
 
@@ -255,8 +269,8 @@ async function render() {
   const spend = ms.reduce((a, s) => a + (+s.total || 0), 0);
   $('sSpend').textContent = money(spend);
   $('setupBox').classList.toggle('hide', !!S.names.length);
-  const mine = checks.filter(c => (c.who || '') === (S.me || '')), last = mine.reduce((a, c) => Math.max(a, c.at || 0), 0);
-  $('dueBox').classList.toggle('hide', !S.names.length || (last && Date.now() - last < 3 * 864e5));
+  const last = checks.some(c => (c.who || '') === (S.me || ''));
+  $('dueBox').classList.toggle('hide', !S.names.length || !isDue(S.me || ''));
   $('dueText').textContent = last ? 'Your 3-day check-in is due.' : 'Start with your first food habits check-in.';
   const lb = Math.max(await Store.get('lastBackup', 0), await Store.get('lastSync', 0));
   $('bakBox').classList.toggle('hide', !(meals.length + shops.length) || Date.now() - (lb || S.start && new Date(S.start).getTime() || Date.now()) < 7 * 864e5);
