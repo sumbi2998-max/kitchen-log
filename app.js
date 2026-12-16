@@ -117,7 +117,9 @@ $('sRead').addEventListener('click', async () => {
     if (r.store) $('sStore').value = r.store;
     if (r.date) $('sDate').value = r.date;
     if (r.total != null) $('sTotal').value = r.total;
-    say('sReadMsg', r.items.length ? `Found ${r.items.length} items. Check them, fix any mistakes, then save.` : 'Could not find items. Add them by hand below.', !r.items.length);
+    const sum = Math.round(r.items.reduce((a, i) => a + (i.price || 0), 0) * 100) / 100;
+    const gap = r.total != null && Math.abs(sum - r.total) > 0.05 ? ` The items add up to ${money(sum)} but the total says ${money(r.total)}, so something may be missing or misread.` : '';
+    say('sReadMsg', r.items.length ? `Found ${r.items.length} items.${gap} Check them against the photo, fix any mistakes, then save.` : 'Could not find items. Add them by hand below.', !r.items.length);
   } catch (e) { say('sReadMsg', 'Could not read it: ' + (e.message || e) + '. Add items by hand.', 1); }
   $('sProg').classList.add('hide'); $('sRead').disabled = false;
 });
